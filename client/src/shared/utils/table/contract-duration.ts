@@ -6,20 +6,58 @@ import {
   startOfDay,
 } from 'date-fns';
 
-// Те саме правило, що й у calculateMonthsBetween на сервері: залишок від 15 днів — повний місяць.
-// Тоді тривалість × щомісячний платіж = загальний дохід у таблиці.
-const PARTIAL_MONTH_ROUND_UP_DAYS = 15;
+// Округлюється лише «майже повний» місяць: 02.01–31.05 = 5 міс., а 19 днів так і лишаються 19 днями
+const MONTH_END_TOLERANCE_DAYS = 3;
 
-const roundedMonthsBetween = (start: Date, end: Date) => {
+const splitMonthsAndDays = (start: Date, end: Date) => {
   let months = differenceInCalendarMonths(end, start);
   if (addMonths(start, months) > end) {
     months--;
   }
-  const remainingDays = differenceInCalendarDays(end, addMonths(start, months));
-  return months + (remainingDays >= PARTIAL_MONTH_ROUND_UP_DAYS ? 1 : 0);
+
+  const monthStart = addMonths(start, months);
+  const days = differenceInCalendarDays(end, monthStart);
+  const nextMonthLength = differenceInCalendarDays(addMonths(start, months + 1), monthStart);
+
+  return nextMonthLength - days <= MONTH_END_TOLERANCE_DAYS
+    ? { months: months + 1, days: 0 }
+    : { months, days };
 };
 
-// inclusiveEnd: дата завершення договору — останній день оренди (02.01–31.05 = 5 міс.)
+const formatWeeksAndDays = (days: number) => {
+  if (days < 7) return `${days} дн.`;
+
+  const weeks = Math.floor(days / 7);
+  const remainingDays = days % 7;
+  return [`${weeks} тиж.`, remainingDays > 0 ? `${remainingDays} дн.` : '']
+    .filter(Boolean)
+    .join(' ');
+};
+
+const formatDuration = (start: Date, end: Date) => {
+  const { months: totalMonths, days } = splitMonthsAndDays(start, end);
+
+  if (totalMonths === 0) {
+    return formatWeeksAndDays(days);
+  }
+
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+  const weeks = Math.floor(days / 7);
+
+  return [
+    years > 0 ? `${years} р.` : '',
+    months > 0 ? `${months} міс.` : '',
+    years === 0 && weeks > 0 ? `${weeks} тиж.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+};
+
+const parseDay = (value: string | null | undefined) =>
+  startOfDay(value ? new Date(value) : new Date());
+
+// inclusiveEnd: дата завершення договору — останній день оренди (31.10.2025–31.10.2026 = 1 р.)
 export const contractDuration = (
   occupied: string,
   vacated: string | null | undefined,
@@ -29,8 +67,8 @@ export const contractDuration = (
     return '0 дн.';
   }
 
-  const startDate = startOfDay(new Date(occupied));
-  const rawEndDate = startOfDay(vacated ? new Date(vacated) : new Date());
+  const startDate = parseDay(occupied);
+  const rawEndDate = parseDay(vacated);
   const endDate = inclusiveEnd ? addDays(rawEndDate, 1) : rawEndDate;
 
   if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
@@ -39,25 +77,12 @@ export const contractDuration = (
 
   const [start, end] = startDate > endDate ? [endDate, startDate] : [startDate, endDate];
 
-  const totalMonths = roundedMonthsBetween(start, end);
-
-  if (totalMonths > 0) {
-    const years = Math.floor(totalMonths / 12);
-    const months = totalMonths % 12;
-    return [years > 0 ? `${years} р.` : '', months > 0 ? `${months} міс.` : '']
-      .filter(Boolean)
-      .join(' ');
-  }
-
-  const days = differenceInCalendarDays(end, start);
-
-  if (days >= 7) {
-    const weeks = Math.floor(days / 7);
-    const remainingDays = days % 7;
-    return [`${weeks} тиж.`, remainingDays > 0 ? `${remainingDays} дн.` : '']
-      .filter(Boolean)
-      .join(' ');
-  }
-
-  return `${days} дн.`;
+  return formatDuration(start, end);
 };
+
+// Простій між договорами: від дня після останнього дня оренди до заселення наступного
+// (виселення 12.10, заселення 31.10 → вільно 13.10–30.10 = 18 дн.)
+export const vacancyDuration = (lastRentedDay: string, nextOccupied: string) =>
+  contractDuration(addDays(parseDay(lastRentedDay), 1).toISOString(), nextOccupied, {
+    inclusiveEnd: false,
+  });

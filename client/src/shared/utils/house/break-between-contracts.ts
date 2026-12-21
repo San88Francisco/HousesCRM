@@ -1,4 +1,5 @@
 import { ContractStatus } from '@/types/core/status';
+import { differenceInCalendarDays } from 'date-fns';
 import { OccupancyBase } from '@/types/services/houses';
 
 export type OccupancyWithVacancy<T extends OccupancyBase> =
@@ -21,7 +22,8 @@ export const breakBetweenContracts = <T extends OccupancyBase>(
         next &&
         next.vacated &&
         current.occupied &&
-        new Date(next.vacated).getTime() < new Date(current.occupied).getTime()
+        // Дата виселення — останній день оренди: заселення наступного дня — це не простій
+        differenceInCalendarDays(new Date(current.occupied), new Date(next.vacated)) > 1
           ? {
               id: `vacancy-${next.vacated}-${current.occupied}`,
               firstName: 'Відсутній',
