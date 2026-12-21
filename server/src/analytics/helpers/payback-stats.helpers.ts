@@ -63,6 +63,8 @@ const calculateHousePaybackStats = (house: House): HousePaybackStatsDto => {
   }
 }
 
+// Будинок без ціни в USD (старі дані) пропускаємо, а не валимо всю аналітику
 export const calculatePaybackStatsForHouses = (houses: House[]): HousePaybackStatsDto[] => {
-  return normalizeHousesContractsToUSD(houses).map(calculateHousePaybackStats)
+  const withUsdPrice = houses.filter(({ prices }) => prices?.some(({ code }) => code === CurrencyCode.USD))
+  return normalizeHousesContractsToUSD(withUsdPrice).map(calculateHousePaybackStats)
 }

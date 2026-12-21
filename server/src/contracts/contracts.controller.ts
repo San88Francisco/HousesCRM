@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common'
 import type { AuthenticatedRequest } from 'src/auth/types'
 import { Auth } from 'src/common/decorators/auth.decorator'
-import { QueryDto } from 'src/common/dto/query.dto'
+import { ContractListQueryDto } from './dto/contract-list-query.dto'
 import type { JwtPayload } from 'types/jwt/jwt.types'
 import { CONTRACTS_ROUTES } from './constants/contracts.routes'
 import { ContractsService } from './contracts.service'
@@ -18,7 +18,10 @@ export class ContractsController {
 
   @Get()
   @Auth()
-  async findAll(@Query() dto: QueryDto, @Req() req: AuthenticatedRequest<JwtPayload>): Promise<ContractResponseDto> {
+  async findAll(
+    @Query() dto: ContractListQueryDto,
+    @Req() req: AuthenticatedRequest<JwtPayload>
+  ): Promise<ContractResponseDto> {
     return await this.contractsService.findAll(dto, req.user.sub)
   }
 

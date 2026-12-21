@@ -2,20 +2,40 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { plainToInstance } from 'class-transformer'
 import { QUERY_DEFAULTS } from 'src/common/constants/query.constant'
+import {
+  activeFirstThenNewest,
+  durationDays,
+  paginateRows,
+  SortAccessors,
+  sortRows,
+} from 'src/common/utils/table-sort.util'
 import { Contract, ContractStatus } from 'src/contracts/entities/contract.entity'
 import { RenterDto } from 'src/renters/dto/renter.dto'
 import { Renter } from 'src/renters/entities/renter.entity'
 import { Repository } from 'typeorm'
 import { aggregateOccupancyReports } from '../helpers/aggregate-occupancy-reports.helper'
+import { calculateRentalStats } from '../helpers/rental-stats.helper'
 import { calculateContractRevenue } from '../helpers/revenue.helpers'
 import { AllRenterAnalyticDto } from './dto/all-renter-analytic-response.dto'
-import { ContractQueryDto } from './dto/contract-query.dto'
+import { ContractQueryDto, ContractSortBy } from './dto/contract-query.dto'
 import { ContractWithRevenueResponseDto } from './dto/contract-with-revenue-response.dto'
 import { ContractWithRevenueDto } from './dto/contract-with-revenue.dto'
+const contractSortAccessors: SortAccessors<ContractWithRevenueDto, ContractSortBy> = {
+  commencement: (c) => c.commencement,
+  termination: (c) => c.termination,
+  duration: (c) => durationDays(c.commencement, c.termination),
+  monthlyPayment: (c) => c.monthlyPayment,
+  totalRevenue: (c) => c.totalRevenue,
+  status: (c) => c.status,
+}
+
+const contractDefaultOrder = activeFirstThenNewest<ContractWithRevenueDto>(
+  (c) => c.status,
+  (c) => c.commencement
+)
+
 @Injectable()
 export class RenterDetailAnalyticsService {
-  private readonly validSortableFields: string[] = ['commencement', 'termination', 'monthlyPayment', 'status']
-
   constructor(
     @InjectRepository(Contract)
     private readonly contractRepository: Repository<Contract>,
@@ -24,14 +44,17 @@ export class RenterDetailAnalyticsService {
   ) {}
 
   async getAllRenterAnalytic(id: string, userId: string, dto?: ContractQueryDto): Promise<AllRenterAnalyticDto> {
-    const [oneRenterReport, allContractsByRenterId] = await Promise.all([
+    const [oneRenterReport, allContractsByRenterId, allContracts] = await Promise.all([
       this.getOneRenterReport(id, userId),
       this.getAllContractsByRenterId(id, userId, dto),
+      this.contractRepository.find({ where: { renter: { id }, house: { userId } } }),
     ])
 
     const transformedData = {
       oneRenterReport,
       allContractsByRenterId,
+      // По всіх договорах орендаря, а не по сторінці таблиці
+      stats: calculateRentalStats(allContracts),
     }
 
     return plainToInstance(AllRenterAnalyticDto, transformedData, { excludeExtraneousValues: true })
@@ -74,84 +97,23 @@ export class RenterDetailAnalyticsService {
     userId: string,
     dto?: ContractQueryDto
   ): Promise<ContractWithRevenueResponseDto> {
-    const {
-      page = QUERY_DEFAULTS.PAGE,
-      limit = QUERY_DEFAULTS.LIMIT,
-      order = QUERY_DEFAULTS.ORDER,
-      sortBy = 'commencement',
-    } = dto ?? {}
+    const { page = QUERY_DEFAULTS.PAGE, limit = QUERY_DEFAULTS.LIMIT, order, sortBy } = dto ?? {}
 
-    if (sortBy === 'totalRevenue') {
-      return this.getAllContractsSortedByRevenue(id, userId, page, limit, order)
-    }
-
-    const orderField = this.validSortableFields.includes(sortBy) ? sortBy : 'commencement'
-
-    const [contracts, total] = await this.contractRepository
-      .createQueryBuilder('contract')
-      .innerJoin('contract.renter', 'renter')
-      .innerJoin('contract.house', 'house')
-      .where('renter.id = :id', { id })
-      .andWhere('house.userId = :userId', { userId })
-      .orderBy(`contract.${orderField}`, order)
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount()
-
-    const contractsWithRevenue = contracts.map<ContractWithRevenueDto>((contract) => ({
-      ...contract,
-      totalRevenue: calculateContractRevenue(contract),
-    }))
-
-    const rawData = {
-      data: contractsWithRevenue,
-      meta: {
-        total,
-        page,
-        limit,
-      },
-    }
-
-    return plainToInstance(ContractWithRevenueResponseDto, rawData, { excludeExtraneousValues: true })
-  }
-
-  private async getAllContractsSortedByRevenue(
-    id: string,
-    userId: string,
-    page: number,
-    limit: number,
-    order: string
-  ): Promise<ContractWithRevenueResponseDto> {
-    const [contracts, total] = await this.contractRepository
-      .createQueryBuilder('contract')
-      .innerJoin('contract.renter', 'renter')
-      .innerJoin('contract.house', 'house')
-      .where('renter.id = :id', { id })
-      .andWhere('house.userId = :userId', { userId })
-      .getManyAndCount()
-
-    const contractsWithRevenue = contracts.map<ContractWithRevenueDto>((contract) => ({
-      ...contract,
-      totalRevenue: calculateContractRevenue(contract),
-    }))
-
-    contractsWithRevenue.sort((a, b) => {
-      const diff = a.totalRevenue - b.totalRevenue
-      return order === 'ASC' ? diff : -diff
+    const contracts = await this.contractRepository.find({
+      where: { renter: { id }, house: { userId } },
     })
 
-    const startIndex = (page - 1) * limit
-    const paginatedContracts = contractsWithRevenue.slice(startIndex, startIndex + limit)
+    const rows = contracts.map<ContractWithRevenueDto>((contract) => ({
+      ...contract,
+      totalRevenue: calculateContractRevenue(contract),
+    }))
 
-    const rawData = {
-      data: paginatedContracts,
-      meta: {
-        total,
-        page,
-        limit,
-      },
-    }
+    const sorted = sortRows(rows, contractSortAccessors, sortBy, order, contractDefaultOrder)
 
-    return plainToInstance(ContractWithRevenueResponseDto, rawData, { excludeExtraneousValues: true })
+    return plainToInstance(
+      ContractWithRevenueResponseDto,
+      { data: paginateRows(sorted, page, limit), meta: { total: sorted.length, page, limit } },
+      { excludeExtraneousValues: true }
+    )
   }
 }

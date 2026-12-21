@@ -45,12 +45,13 @@ export class HousesController {
     @Query() dto: HouseOccupancyQueryDto,
     @Req() req: AuthenticatedRequest<JwtPayload>
   ): Promise<HouseWithOccupancyReports> {
-    const [houseDetail, occupancyReports] = await Promise.all([
+    const [houseDetail, occupancyReports, stats] = await Promise.all([
       this.housesService.findById(id, req.user.sub),
       this.houseDetailAnalytics.getHouseOccupancyReportList(id, dto, req.user.sub),
+      this.houseDetailAnalytics.getHouseRentalStats(id, req.user.sub),
     ])
 
-    return { houseDetail, occupancyReports }
+    return { houseDetail, occupancyReports, stats }
   }
 
   @Post()

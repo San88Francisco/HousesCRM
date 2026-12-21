@@ -34,6 +34,12 @@ export const getExchangeRates = async (date: Date): Promise<Record<CurrencyCode,
       ({ cc, rate }) => initialRates.has(cc as CurrencyCode) && initialRates.set(cc as CurrencyCode, rate)
     )
 
+    // Без курсу ціна стане Infinity (ділення на 0), тож краще явна помилка
+    const missing = [...initialRates].filter(([, rate]) => !rate).map(([code]) => code)
+    if (missing.length > 0) {
+      throw new ServiceUnavailableException(`NBU has no exchange rate for ${missing.join(', ')} on ${formattedDate}`)
+    }
+
     return Object.fromEntries(initialRates) as Record<CurrencyCode, number>
   } catch (error) {
     if (error instanceof ServiceUnavailableException) {

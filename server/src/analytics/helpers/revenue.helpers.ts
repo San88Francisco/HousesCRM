@@ -5,15 +5,38 @@ import {
   RevenueDistributionItemDto,
 } from '../houses-analytics/dto/revenue-distribution/revenue-distribution.dto'
 
+const DAY_MS = 24 * 60 * 60 * 1000
+// Залишок від цієї кількості днів рахується як повний місяць
+const PARTIAL_MONTH_ROUND_UP_DAYS = 15
+
+const toDateOnly = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate())
+
+// Додає місяці з обрізанням дня до кінця місяця (31.01 + 1 міс. = 28/29.02)
+const addMonthsClamped = (date: Date, months: number): Date => {
+  const target = new Date(date.getFullYear(), date.getMonth() + months, 1)
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+  target.setDate(Math.min(date.getDate(), lastDay))
+  return target
+}
+
+// Дата завершення включна: 02.01–31.05 = 5 міс. Неповний місяць округлюється до найближчого.
 export const calculateMonthsBetween = (start: Date, end: Date): number => {
-  const startYear = start.getFullYear()
-  const startMonth = start.getMonth()
-  const endYear = end.getFullYear()
-  const endMonth = end.getMonth()
+  const from = toDateOnly(new Date(start))
+  const to = toDateOnly(new Date(end))
+  to.setDate(to.getDate() + 1)
 
-  const months = (endYear - startYear) * 12 + (endMonth - startMonth)
+  if (to <= from) {
+    return 0
+  }
 
-  return Math.max(months, 0)
+  let months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth())
+  if (addMonthsClamped(from, months) > to) {
+    months--
+  }
+
+  const remainingDays = Math.round((to.getTime() - addMonthsClamped(from, months).getTime()) / DAY_MS)
+
+  return months + (remainingDays >= PARTIAL_MONTH_ROUND_UP_DAYS ? 1 : 0)
 }
 
 export const calculateContractRevenue = (contract: Contract): number => {

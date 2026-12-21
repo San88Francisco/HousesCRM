@@ -2,6 +2,7 @@ import type { Contract } from 'src/contracts/entities/contract.entity'
 import { ContractStatus } from 'src/contracts/entities/contract.entity'
 import { RenterDto } from 'src/renters/dto/renter.dto'
 import type { Renter } from 'src/renters/entities/renter.entity'
+import { getOccupancyPeriod } from './occupancy-period.helper'
 import { calculateContractRevenue } from './revenue.helpers'
 
 function isLoadedRenter(renter: Contract['renter'] | undefined): renter is Renter & { id: string } {
@@ -50,8 +51,8 @@ export const aggregateOccupancyReports = (contracts: Contract[]): RenterDto[] =>
         firstName: renter.firstName ?? '',
         lastName: renter.lastName ?? '',
         age: renter.age ?? 0,
-        occupied: renter.occupied ?? null,
-        vacated: renter.vacated ?? null,
+        occupied: null,
+        vacated: null,
         status: contract.status,
         totalIncome: 0,
         contracts: [],
@@ -70,8 +71,10 @@ export const aggregateOccupancyReports = (contracts: Contract[]): RenterDto[] =>
 
   return Object.values(acc).map((row) => {
     const { contracts: rowContracts, ...rest } = row
+    // Дати — лише за договорами цієї вибірки (наприклад, одного будинку), а не глобальні поля орендаря
     return {
       ...rest,
+      ...getOccupancyPeriod(rowContracts),
       contractId: pickRepresentativeContractId(rowContracts),
     } as RenterDto
   })
