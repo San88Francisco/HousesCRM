@@ -6,8 +6,8 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 
 import { useToastOnError } from '@/hooks';
+import { useClientTableState } from '@/hooks/table/use-client-table-state';
 import { getMeterReadingsColumns } from '@/shared/constants/meters';
-import { DEFAULT_PAGE_SIZE, DEFAULT_START_PAGE } from '@/shared/constants/table';
 import { getUtilityMode, UtilityConfig, UtilityMode } from '@/shared/constants/utilities';
 import { getCurrentTariff } from '@/shared/utils/meters/current-tariff';
 import { useGetMeterReadingsQuery, useGetUtilityTariffsQuery } from '@/store/api/meters-api';
@@ -15,9 +15,9 @@ import { useAppDispatch } from '@/store/hooks';
 import { openModal } from '@/store/slice/modal-slice';
 import { ModalTriggers } from '@/types/model/modals';
 import { cn } from '@/shared/utils/cn';
-import { getCoreRowModel, getPaginationRowModel, useReactTable } from '@tanstack/react-table';
+import { useReactTable } from '@tanstack/react-table';
 import { Plus, Settings2, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { HouseMetersTableSkeleton } from '../skeletons/house-meters/HouseMetersTableSkeleton';
 import { UtilityMetersTable } from './UtilityMetersTable';
 
@@ -53,8 +53,7 @@ export const UtilityMetersCard = ({ houseId, config }: Props) => {
   const mode = getUtilityMode(config);
   const manualOnly = mode === 'manual';
 
-  const [pageIndex, setPageIndex] = useState(DEFAULT_START_PAGE);
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const { limit, onLimitChange, tableOptions } = useClientTableState();
 
   const {
     data: readingsData,
@@ -77,32 +76,7 @@ export const UtilityMetersCard = ({ houseId, config }: Props) => {
 
   const columns = useMemo(() => getMeterReadingsColumns(houseId, config), [houseId, config]);
 
-  const table = useReactTable({
-    data: readings,
-    columns,
-
-    state: {
-      pagination: {
-        pageIndex,
-        pageSize: limit,
-      },
-    },
-
-    onPaginationChange: updater => {
-      const next =
-        typeof updater === 'function' ? updater({ pageIndex, pageSize: limit }) : updater;
-      setPageIndex(next.pageIndex);
-      setLimit(next.pageSize);
-    },
-
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-  });
-
-  const onLimitChange = (nextLimit: number) => {
-    setPageIndex(DEFAULT_START_PAGE);
-    setLimit(nextLimit);
-  };
+  const table = useReactTable({ ...tableOptions, data: readings, columns });
 
   const handleAddReading = () => {
     dispatch(

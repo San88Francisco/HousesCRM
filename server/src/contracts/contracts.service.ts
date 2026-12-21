@@ -1,16 +1,39 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { plainToInstance } from 'class-transformer'
-import { QueryDto } from 'src/common/dto/query.dto'
+import { QUERY_DEFAULTS } from 'src/common/constants/query.constant'
+import {
+  activeFirstThenNewest,
+  durationDays,
+  paginateRows,
+  SortAccessors,
+  sortRows,
+} from 'src/common/utils/table-sort.util'
 import { House } from 'src/houses/entities/house.entity'
 import { RentersService } from 'src/renters/renters.service'
 import { EntityNotFoundError, Repository } from 'typeorm'
+import { ContractListQueryDto, ContractListSortBy } from './dto/contract-list-query.dto'
 import { ContractPdfFileDto } from './dto/contract-pdf-file.dto'
 import { ContractResponseDto } from './dto/contract-response.dto'
 import { ContractWithRelationsDto } from './dto/contract-with-relations.dto'
 import { CreateContractDto } from './dto/create-contract.dto'
 import { UpdateContractDto } from './dto/update-contract-dto'
-import { Contract } from './entities/contract.entity'
+import { Contract, ContractStatus } from './entities/contract.entity'
+
+const contractListSortAccessors: SortAccessors<Contract, ContractListSortBy> = {
+  renter: (c) => (c.renter ? `${c.renter.firstName} ${c.renter.lastName}` : null),
+  house: (c) => c.house?.apartmentName,
+  commencement: (c) => c.commencement,
+  termination: (c) => c.termination,
+  duration: (c) => durationDays(c.commencement, c.termination),
+  monthlyPayment: (c) => c.monthlyPayment,
+  status: (c) => c.status,
+}
+
+const contractListDefaultOrder = activeFirstThenNewest<Contract>(
+  (c) => c.status,
+  (c) => c.commencement
+)
 
 @Injectable()
 export class ContractsService {
@@ -29,38 +52,60 @@ export class ContractsService {
     }
   }
 
-  async findAll(dto: QueryDto, userId: string): Promise<ContractResponseDto> {
-    const { page = 1, limit = 10 } = dto
+  // Перевірка на вже злитих даних (при update з клієнта приходять лише змінені поля)
+  private async assertContractConsistency(
+    contract: Pick<Contract, 'commencement' | 'termination' | 'status'>,
+    houseId: string,
+    excludeContractId?: string
+  ): Promise<void> {
+    const { commencement, termination, status } = contract
 
-    const qb = this.contractsRepository
-      .createQueryBuilder('contract')
-      .innerJoinAndSelect('contract.house', 'house')
-      .leftJoinAndSelect('contract.renter', 'renter')
-      .where('house.userId = :userId', { userId })
-      .orderBy('contract.commencement', 'DESC')
-
-    const total = await qb.getCount()
-    const contracts = await qb
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getMany()
-
-    const contractsDto = plainToInstance(ContractWithRelationsDto, contracts, {
-      excludeExtraneousValues: true,
-    })
-
-    const rawData = {
-      data: contractsDto,
-      meta: {
-        total,
-        page,
-        limit,
-      },
+    if (status === ContractStatus.INACTIVE && !termination) {
+      throw new BadRequestException('Для неактивного договору потрібна дата завершення')
     }
 
-    return plainToInstance(ContractResponseDto, rawData, {
-      excludeExtraneousValues: true,
+    if (termination && termination < commencement) {
+      throw new BadRequestException('Дата завершення не може бути раніше дати початку')
+    }
+
+    // Межі не включно: передача квартири в той самий день не є перекриттям
+    const qb = this.contractsRepository
+      .createQueryBuilder('c')
+      .where('c.houseId = :houseId', { houseId })
+      .andWhere('(c.termination IS NULL OR c.termination > :commencement)', { commencement })
+
+    if (termination) {
+      qb.andWhere('c.commencement < :termination', { termination })
+    }
+    if (excludeContractId) {
+      qb.andWhere('c.id != :excludeContractId', { excludeContractId })
+    }
+
+    if (await qb.getExists()) {
+      throw new ConflictException('Договір перекривається з іншим договором цього будинку')
+    }
+  }
+
+  async findAll(dto: ContractListQueryDto, userId: string): Promise<ContractResponseDto> {
+    const { page = QUERY_DEFAULTS.PAGE, limit = QUERY_DEFAULTS.LIMIT, order, sortBy } = dto
+
+    const contracts = await this.contractsRepository.find({
+      where: { house: { userId } },
+      relations: { house: true, renter: true },
     })
+
+    const sorted = sortRows(contracts, contractListSortAccessors, sortBy, order, contractListDefaultOrder)
+
+    return plainToInstance(
+      ContractResponseDto,
+      {
+        data: plainToInstance(ContractWithRelationsDto, paginateRows(sorted, page, limit), {
+          excludeExtraneousValues: true,
+        }),
+        meta: { total: sorted.length, page, limit },
+      },
+      { excludeExtraneousValues: true }
+    )
   }
 
   async findById(id: string, userId: string): Promise<ContractWithRelationsDto> {
@@ -115,6 +160,7 @@ export class ContractsService {
     }
 
     await this.assertHouseOwnedByUser(dto.houseId, userId)
+    await this.assertContractConsistency(dto, dto.houseId)
 
     const contractToSave = this.contractsRepository.create({
       ...dto,
@@ -160,6 +206,8 @@ export class ContractsService {
     if (!contractToUpdate) {
       throw new NotFoundException('Contract not found')
     }
+
+    await this.assertContractConsistency(contractToUpdate, houseId, id)
 
     const savedContract = await this.contractsRepository.save(contractToUpdate)
 

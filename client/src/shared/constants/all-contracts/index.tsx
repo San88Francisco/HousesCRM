@@ -11,6 +11,7 @@ import { formatHouseLine } from '@/shared/utils/display/format-house-line';
 import { formatDate } from '@/shared/utils/format';
 import { contractDuration } from '@/shared/utils/table/contract-duration';
 import { formatCurrency } from '@/shared/utils/table/formatters';
+import { rowNumberColumn } from '@/shared/utils/table/row-number-column';
 import { Contract } from '@/types/core/contract';
 import { ContractDeleteButton } from '@/widgets/modals/contract-modal/ContractDeleteButton';
 import { ContractEditButton } from '@/widgets/modals/contract-modal/ContractEditButton';
@@ -18,14 +19,18 @@ import { PdfContractTrigger } from '@/widgets/modals/pdf-contract-content-modal/
 import { ColumnDef } from '@tanstack/react-table';
 import { formatCurrencyOptions } from '../currency';
 
+// id колонок = sortBy на сервері; accessorFn потрібен TanStack, щоб колонку можна було сортувати
 export const AllContractsTableColumns: ColumnDef<Contract>[] = [
+  rowNumberColumn<Contract>(),
   {
     id: 'action',
     header: ALL_CONTRACTS_TABLE.columnContract,
+    enableSorting: false,
     cell: ctx => <PdfContractTrigger id={ctx.row.original.id} />,
   },
   {
     id: 'renter',
+    accessorFn: row => row.renter && formatFullName(row.renter.firstName, row.renter.lastName),
     header: ALL_CONTRACTS_TABLE.columnRenter,
     cell: ctx => {
       const r = ctx.row.original.renter;
@@ -35,6 +40,7 @@ export const AllContractsTableColumns: ColumnDef<Contract>[] = [
   },
   {
     id: 'house',
+    accessorFn: row => row.house?.apartmentName,
     header: ALL_CONTRACTS_TABLE.columnHouse,
     cell: ctx => {
       const h = ctx.row.original.house;
@@ -54,8 +60,8 @@ export const AllContractsTableColumns: ColumnDef<Contract>[] = [
   },
   {
     id: 'duration',
+    accessorFn: row => contractDuration(row.commencement, row.termination),
     header: ALL_CONTRACTS_TABLE.columnDuration,
-    cell: ctx => contractDuration(ctx.row.original.commencement, ctx.row.original.termination),
   },
   {
     accessorKey: 'monthlyPayment',
@@ -74,6 +80,7 @@ export const AllContractsTableColumns: ColumnDef<Contract>[] = [
   {
     id: 'actions',
     header: ALL_CONTRACTS_TABLE.columnActions,
+    enableSorting: false,
     cell: ctx => (
       <div className={contractsTableActionGroupClassName}>
         <ContractEditButton contractId={ctx.row.original.id} />

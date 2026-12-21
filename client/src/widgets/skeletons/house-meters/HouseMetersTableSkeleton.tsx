@@ -8,7 +8,7 @@ type Props = {
   rows?: number;
 };
 
-const COLUMNS_COUNT = 7;
+const COLUMNS_COUNT = 8;
 
 export const HouseMetersTableSkeleton = ({ rows = 5 }: Props) => {
   return (

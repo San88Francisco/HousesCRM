@@ -1,22 +1,26 @@
 'use client';
 import { EmptyState } from '@/components/chart-states/EmptyState';
 import { ErrorState } from '@/components/chart-states/ErrorState';
-import { useHousesPerformance } from '@/hooks/all-house/houses-performance-analytic';
+import { useServerTableState } from '@/hooks/table/use-server-table-state';
+import { useGetHousesPerformanceQuery } from '@/store/api/houses-api';
+import { PaginationSortBy, PaginationSortOrder } from '@/types/core/pagination';
 
 import { useToastOnError } from '@/hooks';
 import { HousesPerformanceTableColumns } from '@/shared/constants/house/houses-performance-analytic';
-import { DEFAULT_PAGE_SIZE, DEFAULT_START_PAGE } from '@/shared/constants/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { HousesPerformanceTableSkeleton } from '@/widgets/skeletons/houses-performance-table-skeleton';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
-import { useState } from 'react';
 import { HousesPerformanceTable } from './HousesPerformanceTable';
 
 export const HousesPerformanceAnalytic = () => {
-  const [pageIndex, setPageIndex] = useState<number>(DEFAULT_START_PAGE);
-  const [limit, setLimit] = useState<number>(DEFAULT_PAGE_SIZE);
+  // Без вибраної колонки — від нових. Усі сторінки запитуються з тими самими параметрами сортування.
+  const { query, limit, onLimitChange, tableOptions } = useServerTableState<PaginationSortBy>({
+    sortBy: PaginationSortBy.CREATED_AT,
+    order: PaginationSortOrder.DESC,
+  });
 
-  const { data, trigger, pageCount, isLoading, isError, error, isEmpty } = useHousesPerformance();
+  const { data, isLoading, isError, error } = useGetHousesPerformanceQuery(query);
+  const isEmpty = !isLoading && !data?.data.length;
 
   useToastOnError(
     isError,
@@ -24,54 +28,11 @@ export const HousesPerformanceAnalytic = () => {
     'HousesPerformanceAnalytic',
   );
 
-  const onLimitChange = (limit: number) => {
-    setPageIndex(DEFAULT_START_PAGE);
-    setLimit(limit);
-    trigger({
-      pageIndex: DEFAULT_START_PAGE,
-      pageSize: limit,
-    });
-  };
-
   const table = useReactTable({
-    data: data ?? [],
+    ...tableOptions,
+    data: data?.data ?? [],
     columns: HousesPerformanceTableColumns,
-
-    manualPagination: true,
-    pageCount: pageCount ?? 1,
-
-    state: {
-      pagination: {
-        pageIndex,
-        pageSize: limit,
-      },
-    },
-
-    onPaginationChange: updater => {
-      const next =
-        typeof updater === 'function' ? updater({ pageIndex, pageSize: limit }) : updater;
-
-      if (next.pageSize !== limit) {
-        const firstItemIndex = pageIndex * limit;
-        const newPageIndex = Math.floor(firstItemIndex / next.pageSize);
-
-        setPageIndex(newPageIndex);
-        setLimit(next.pageSize);
-
-        trigger({
-          pageIndex: newPageIndex,
-          pageSize: next.pageSize,
-        });
-      } else {
-        setPageIndex(next.pageIndex);
-
-        trigger({
-          pageIndex: next.pageIndex,
-          pageSize: limit,
-        });
-      }
-    },
-
+    pageCount: data?.meta?.totalPages ?? 1,
     getCoreRowModel: getCoreRowModel(),
   });
 

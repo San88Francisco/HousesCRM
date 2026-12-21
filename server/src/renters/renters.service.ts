@@ -1,8 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { plainToInstance } from 'class-transformer'
+import { getOccupancyPeriod } from 'src/analytics/helpers/occupancy-period.helper'
 import { calculateContractRevenue } from 'src/analytics/helpers/revenue.helpers'
 import { QUERY_DEFAULTS } from 'src/common/constants/query.constant'
+import { paginateRows, sortRows } from 'src/common/utils/table-sort.util'
 import { Contract, ContractStatus } from 'src/contracts/entities/contract.entity'
 import { EntityNotFoundError, In, Repository } from 'typeorm'
 import { CreateRenterDto } from './dto/create-renter.dto'
@@ -12,11 +14,10 @@ import { RenterWithContractDto } from './dto/renter-with-contracts.dto'
 import { RenterDto } from './dto/renter.dto'
 import { UpdateRenterDto } from './dto/update-renter.dto'
 import { Renter } from './entities/renter.entity'
+import { renterDefaultOrder, renterSortAccessors } from './renter-sort'
 
 @Injectable()
 export class RentersService {
-  private readonly validSortableFields: string[] = ['id', 'firstName', 'lastName', 'occupied', 'vacated']
-
   private readonly renterVisibilityWhere =
     '(r.created_by_user_id = :userId OR EXISTS (SELECT 1 FROM contract c INNER JOIN house h ON h.id = c."houseId" WHERE c."renterId" = r.id AND h."userId" = :userId))'
 
@@ -51,97 +52,42 @@ export class RentersService {
   }
 
   async findAll(dto: RenterQueryDto, userId: string): Promise<RenterResponseDto> {
-    const {
-      page = QUERY_DEFAULTS.PAGE,
-      limit = QUERY_DEFAULTS.LIMIT,
-      order = QUERY_DEFAULTS.ORDER,
-      sortBy = 'occupied',
-    } = dto
+    const { page = QUERY_DEFAULTS.PAGE, limit = QUERY_DEFAULTS.LIMIT, order, sortBy } = dto
 
-    const orderField = this.validSortableFields.includes(sortBy) ? sortBy : 'occupied'
-
-    const countRow = await this.rentersRepository
+    // Сортування по обчислюваних полях (дохід, статус, тривалість) — тому по всіх орендарях у пам'яті
+    const renters = await this.rentersRepository
       .createQueryBuilder('r')
-      .select('COUNT(r.id)', 'cnt')
-      .where(this.renterVisibilityWhere, { userId })
-      .getRawOne<{ cnt: string }>()
-
-    const total = Number(countRow?.cnt ?? 0)
-
-    if (total === 0) {
-      return plainToInstance(
-        RenterResponseDto,
-        { data: [], meta: { total: 0, page, limit } },
-        { excludeExtraneousValues: true }
-      )
-    }
-
-    const idQb = this.rentersRepository
-      .createQueryBuilder('r')
-      .select('r.id', 'id')
-      .where(this.renterVisibilityWhere, { userId })
-      .orderBy(`r.${orderField}`, order, 'NULLS LAST')
-      .addOrderBy('r.id', 'ASC')
-      .offset((page - 1) * limit)
-      .limit(limit)
-
-    const idRows = await idQb.getRawMany()
-
-    const ids = idRows.map((row: { id: string }) => row.id)
-    if (ids.length === 0) {
-      return plainToInstance(
-        RenterResponseDto,
-        { data: [], meta: { total, page, limit } },
-        { excludeExtraneousValues: true }
-      )
-    }
-
-    const rentersWithContracts = await this.rentersRepository
-      .createQueryBuilder('renter')
-      .leftJoinAndSelect('renter.contracts', 'contracts')
+      .leftJoinAndSelect('r.contracts', 'contracts')
       .leftJoinAndSelect('contracts.house', 'house')
-      .where('renter.id IN (:...ids)', { ids })
+      .where(this.renterVisibilityWhere, { userId })
       .getMany()
 
-    const orderIndex = new Map(ids.map((rid, i) => [rid, i]))
-    rentersWithContracts.sort((a, b) => {
-      const posA = typeof a.id === 'string' ? (orderIndex.get(a.id) ?? 0) : 0
-      const posB = typeof b.id === 'string' ? (orderIndex.get(b.id) ?? 0) : 0
-      return posA - posB
+    const rows = renters.map<RenterDto>((renter) => {
+      const contracts = (renter.contracts ?? []).filter((c) => c.house?.userId === userId)
+      const { occupied, vacated } = getOccupancyPeriod(contracts)
+
+      return {
+        id: renter.id ?? '',
+        firstName: renter.firstName ?? '',
+        lastName: renter.lastName ?? '',
+        age: renter.age ?? 25,
+        occupied,
+        vacated,
+        totalIncome: contracts.reduce((sum, c) => sum + calculateContractRevenue(c), 0),
+        status: contracts.some((c) => c.status === ContractStatus.ACTIVE)
+          ? ContractStatus.ACTIVE
+          : ContractStatus.INACTIVE,
+        contractsCount: contracts.length,
+      }
     })
 
-    const rentersDto = plainToInstance(
-      RenterDto,
-      rentersWithContracts.map((renter) => {
-        const contracts = (renter.contracts ?? []).filter((c) => c.house?.userId === userId)
-        const totalIncome = contracts.reduce((sum, c) => sum + calculateContractRevenue(c), 0)
-
-        return {
-          id: renter.id,
-          firstName: renter.firstName,
-          lastName: renter.lastName,
-          age: renter.age ?? 25,
-          occupied: renter.occupied,
-          vacated: renter.vacated,
-          totalIncome,
-          status: contracts.some((c) => c.status === ContractStatus.ACTIVE)
-            ? ContractStatus.ACTIVE
-            : ContractStatus.INACTIVE,
-          contractsCount: contracts.length,
-        }
-      }),
-      { excludeExtraneousValues: true }
-    )
+    const sorted = sortRows(rows, renterSortAccessors, sortBy, order, renterDefaultOrder)
 
     return plainToInstance(
       RenterResponseDto,
       {
-        data: rentersDto,
-        meta: {
-          total,
-          page,
-          limit,
-        },
+        data: plainToInstance(RenterDto, paginateRows(sorted, page, limit), { excludeExtraneousValues: true }),
+        meta: { total: rows.length, page, limit },
       },
       { excludeExtraneousValues: true }
     )
@@ -255,43 +201,8 @@ export class RentersService {
       relations: { contracts: true },
     })
 
-    if (!renter || !renter.contracts || renter.contracts.length === 0) {
-      await this.rentersRepository.update(renterId, {
-        occupied: null,
-        vacated: null,
-      })
-      return
-    }
+    const { occupied, vacated } = getOccupancyPeriod(renter?.contracts ?? [])
 
-    const occupied = renter.contracts.reduce(
-      (minDate, contract) => {
-        if (!contract.commencement) {
-          return minDate
-        }
-        if (!minDate) {
-          return contract.commencement
-        }
-        return contract.commencement < minDate ? contract.commencement : minDate
-      },
-      null as Date | null
-    )
-
-    const vacated = renter.contracts.reduce(
-      (maxDate, contract) => {
-        if (!contract.termination) {
-          return maxDate
-        }
-        if (!maxDate) {
-          return contract.termination
-        }
-        return contract.termination > maxDate ? contract.termination : maxDate
-      },
-      null as Date | null
-    )
-
-    await this.rentersRepository.update(renterId, {
-      occupied,
-      vacated,
-    })
+    await this.rentersRepository.update(renterId, { occupied, vacated })
   }
 }

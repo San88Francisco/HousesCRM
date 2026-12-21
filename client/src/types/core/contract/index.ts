@@ -1,6 +1,6 @@
 import { House } from '../house';
 import { Metadata } from '../metadata';
-import { PaginationSortBy, PaginationSortOrder } from '../pagination';
+import { PaginationSortOrder } from '../pagination';
 import { Renter } from '../renter';
 import { ContractStatus } from '../status';
 
@@ -31,7 +31,7 @@ export interface ContractCreateUpdate extends Contract {
 export type ContractsRequest = {
   page: number;
   limit: number;
-  sortBy?: PaginationSortBy;
+  sortBy?: string;
   order?: PaginationSortOrder;
 };
 

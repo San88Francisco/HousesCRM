@@ -21,6 +21,9 @@ export const HousesPerformanceTableSkeleton = ({ rows = 10 }: Props) => {
         <Table>
           <TableHeader>
             <TableRow className={cn(tableGrid)}>
+              <TableHead className="text-center">
+                <Skeleton className="h-4 w-5" />
+              </TableHead>
               <TableHead>
                 <Skeleton className="h-4 w-28" />
               </TableHead>
@@ -42,6 +45,9 @@ export const HousesPerformanceTableSkeleton = ({ rows = 10 }: Props) => {
           <TableBody>
             {Array.from({ length: rows }).map((_, index) => (
               <TableRow key={index} className={cn(tableGrid)}>
+                <TableCell className="text-center">
+                  <Skeleton className="h-4 w-5" />
+                </TableCell>
                 <TableCell>
                   <Skeleton className="h-4 w-36" />
                 </TableCell>

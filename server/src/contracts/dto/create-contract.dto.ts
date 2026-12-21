@@ -35,12 +35,15 @@ export class CreateContractDto {
   @Type(() => Date)
   commencement: Date
 
+  // Кілька @ValidateIf на одному полі об'єднуються через AND, тому умова одна.
+  // Звірка з датою початку — у ContractsService, бо при update приходять не всі поля.
   @Transform(({ value }) => parseTerminationPayload(value))
-  @ValidateIf((o: CreateContractDto) => o.status === ContractStatus.INACTIVE)
+  @ValidateIf(
+    (o: CreateContractDto) =>
+      o.status === ContractStatus.INACTIVE || (o.termination !== null && o.termination !== undefined)
+  )
   @IsNotEmpty({ message: 'termination is required for inactive contract' })
   @IsDate({ message: 'termination must be a valid date' })
-  @ValidateIf((o: CreateContractDto) => o.status === ContractStatus.ACTIVE)
-  @IsOptional()
   termination: Date | null
 
   @IsDefined({ message: 'contractStatus is required' })

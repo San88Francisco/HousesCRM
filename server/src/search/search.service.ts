@@ -1,7 +1,5 @@
-import { CACHE_MANAGER } from '@nestjs/cache-manager'
-import { Inject, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import type { Cache } from 'cache-manager'
 import { plainToInstance } from 'class-transformer'
 import { calculateContractRevenue } from 'src/analytics/helpers/revenue.helpers'
 import { ContractDto } from 'src/contracts/dto/contract.dto'
@@ -14,8 +12,6 @@ import { Repository } from 'typeorm'
 import { SearchQueryDto } from './dto/search-query.dto'
 import { SearchResponseDto } from './dto/search-response.dto'
 
-const SEARCH_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 1 month
-
 @Injectable()
 export class SearchService {
   constructor(
@@ -24,9 +20,7 @@ export class SearchService {
     @InjectRepository(Contract)
     private readonly contractsRepository: Repository<Contract>,
     @InjectRepository(Renter)
-    private readonly rentersRepository: Repository<Renter>,
-    @Inject(CACHE_MANAGER)
-    private readonly cacheManager: Cache
+    private readonly rentersRepository: Repository<Renter>
   ) {}
 
   async search({ term }: SearchQueryDto, userId: string): Promise<SearchResponseDto> {
@@ -40,12 +34,6 @@ export class SearchService {
       )
     }
 
-    const cacheKey = `search:${userId}:${normalized.toLowerCase()}`
-    const cached = await this.cacheManager.get<SearchResponseDto>(cacheKey)
-    if (cached) {
-      return cached
-    }
-
     const likeTerm = this.toLikeParam(normalized)
     const lowerTerm = normalized.toLowerCase()
 
@@ -55,11 +43,8 @@ export class SearchService {
       this.searchRenters(lowerTerm, userId),
     ])
 
-    const result = plainToInstance(SearchResponseDto, { houses, contracts, renters }, { excludeExtraneousValues: true })
-
-    await this.cacheManager.set(cacheKey, result, SEARCH_CACHE_TTL_MS)
-
-    return result
+    // Без кешу: інакше після змін у даних пошук довго показує застарілі результати
+    return plainToInstance(SearchResponseDto, { houses, contracts, renters }, { excludeExtraneousValues: true })
   }
 
   private async searchHouses(term: string, userId: string): Promise<HouseDto[]> {

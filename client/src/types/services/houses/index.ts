@@ -1,3 +1,4 @@
+import { PaginationSortOrder } from '@/types/core/pagination';
 import { HouseFormData } from '@/shared/validation/create-update-house';
 import { House } from '@/types/core/house';
 import { HousePerformanceItem } from '@/types/core/houses-performance';
@@ -7,9 +8,17 @@ import { CurrencyRevaluation } from '../../core/currency-revaluation-chart';
 import { Metadata } from '../../core/metadata';
 import { HouseOccupancyItem } from '../../model/houses-occupancy';
 
+// Рахується на сервері по всіх договорах, незалежно від сторінки таблиці
+export type RentalStats = {
+  totalIncome: number;
+  rentalDays: number;
+  idleDays: number;
+};
+
 export type HouseByIdResponse = {
   houseDetail: House;
   occupancyReports: OccupancyReports;
+  stats: RentalStats;
 };
 
 export type OccupancyReports = {
@@ -43,6 +52,8 @@ export type OccupancyHousesRequest = {
   id: string;
   page?: number;
   limit?: number;
+  sortBy?: string;
+  order?: PaginationSortOrder;
 };
 
 export type CurrencyRevaluationResponse = CurrencyRevaluation[];

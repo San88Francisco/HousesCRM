@@ -6,9 +6,9 @@ import { ErrorState } from '@/components/chart-states/ErrorState';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 
 import { useToastOnError } from '@/hooks';
-import { useHouseOccupancy } from '@/hooks/house/house-occupancy';
+import { useServerTableState } from '@/hooks/table/use-server-table-state';
+import { useGetHouseByIdOccupancyQuery } from '@/store/api/houses-api';
 import { HouseOccupancyTableColumns } from '@/shared/constants/house';
-import { DEFAULT_PAGE_SIZE, DEFAULT_START_PAGE } from '@/shared/constants/table';
 import { HouseOccupancyItem } from '@/types/model/houses-occupancy';
 import {
   breakBetweenContracts,
@@ -16,73 +16,33 @@ import {
 } from '@/shared/utils/house/break-between-contracts';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
 import { HouseOccupancyTableSkeleton } from '../skeletons/house-occupancy/HouseOccupancyTableSkeleton';
 import { HouseOccupancyTable } from './HouseOccupancyTable';
 
 export const HouseOccupancyCard = () => {
   const { id } = useParams<{ id: string }>();
 
-  const [pageIndex, setPageIndex] = useState(DEFAULT_START_PAGE);
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const { query, limit, onLimitChange, tableOptions, isSorted } = useServerTableState();
 
-  const { data, pageCount, trigger, isLoading, isError, error, isEmpty } = useHouseOccupancy(id);
+  const { data, isLoading, isError, error } = useGetHouseByIdOccupancyQuery(
+    { id: id ?? '', ...query },
+    { skip: !id },
+  );
+  const rows = (data?.data ?? []) as HouseOccupancyItem[];
+  const isEmpty = !isLoading && rows.length === 0;
 
   useToastOnError(isError, 'Не вдалось завантажити таблицю історії оренди', 'HouseOccupancyCard');
 
-  const onLimitChange = (nextLimit: number) => {
-    setPageIndex(DEFAULT_START_PAGE);
-    setLimit(nextLimit);
-
-    trigger({
-      pageIndex: DEFAULT_START_PAGE,
-      pageSize: nextLimit,
-    });
-  };
-
-  const dataWithBreaks = breakBetweenContracts(
-    data as HouseOccupancyItem[],
-  ) as OccupancyWithVacancy<HouseOccupancyItem>[];
+  // Простій між договорами має сенс лише в хронологічному (дефолтному) порядку
+  const tableRows: OccupancyWithVacancy<HouseOccupancyItem>[] = isSorted
+    ? rows
+    : breakBetweenContracts(rows);
 
   const table = useReactTable({
-    data: dataWithBreaks,
+    ...tableOptions,
+    data: tableRows,
     columns: HouseOccupancyTableColumns,
-
-    manualPagination: true,
-    pageCount,
-
-    state: {
-      pagination: {
-        pageIndex,
-        pageSize: limit,
-      },
-    },
-
-    onPaginationChange: updater => {
-      const next =
-        typeof updater === 'function' ? updater({ pageIndex, pageSize: limit }) : updater;
-
-      if (next.pageSize !== limit) {
-        const firstItemIndex = pageIndex * limit;
-        const newPageIndex = Math.floor(firstItemIndex / next.pageSize);
-
-        setPageIndex(newPageIndex);
-        setLimit(next.pageSize);
-
-        trigger({
-          pageIndex: newPageIndex,
-          pageSize: next.pageSize,
-        });
-      } else {
-        setPageIndex(next.pageIndex);
-
-        trigger({
-          pageIndex: next.pageIndex,
-          pageSize: limit,
-        });
-      }
-    },
-
+    pageCount: data?.meta?.totalPages ?? 1,
     getCoreRowModel: getCoreRowModel(),
   });
 

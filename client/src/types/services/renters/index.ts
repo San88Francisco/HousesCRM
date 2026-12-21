@@ -2,10 +2,10 @@ import { RenterFormData } from '@/shared/validation/create-update-renter';
 import { ContractWithRevenue } from '@/types/core/contract';
 
 import { Metadata } from '@/types/core/metadata';
-import { PaginationSortBy, PaginationSortOrder } from '@/types/core/pagination';
+import { PaginationSortOrder } from '@/types/core/pagination';
 import { Renter } from '@/types/core/renter';
 import { RentersOccupancyItem } from '@/types/core/renters-occupancy';
-import { HousesPerformanceResponse } from '../houses';
+import { HousesPerformanceResponse, RentalStats } from '../houses';
 
 export type RenterByIdResponse = {
   oneRenterReport: Renter;
@@ -15,6 +15,7 @@ export type RenterByIdResponse = {
 export type AllContractsByRenterIdResponse = {
   oneRenterReport: Renter;
   allContractsByRenterId: RentersIdContractsResponse;
+  stats: RentalStats;
 };
 
 export type RentersIdContractsResponse = {
@@ -24,7 +25,7 @@ export type RentersIdContractsResponse = {
 
 export type RenterContractsPaginatedRequest = {
   renterId: string;
-  sortBy?: PaginationSortBy;
+  sortBy?: string;
   order?: PaginationSortOrder;
   page?: number;
   limit?: number;
@@ -33,7 +34,7 @@ export type RenterContractsPaginatedRequest = {
 export type RentersOccupancyRequest = {
   page: number;
   limit: number;
-  sortBy?: PaginationSortBy;
+  sortBy?: string;
   order?: PaginationSortOrder;
 };
 

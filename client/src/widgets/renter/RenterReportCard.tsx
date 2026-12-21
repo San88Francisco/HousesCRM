@@ -4,75 +4,33 @@ import { EmptyState } from '@/components/chart-states/EmptyState';
 import { ErrorState } from '@/components/chart-states/ErrorState';
 
 import { useToastOnError } from '@/hooks';
-import { useRentersContracts } from '@/hooks/renters';
+import { useServerTableState } from '@/hooks/table/use-server-table-state';
+import { useGetAllContractsByRenterIdPaginatedQuery } from '@/store/api/renters-api';
 import { AllRentersContractsTableColumns } from '@/shared/constants/current-renter';
-import { DEFAULT_PAGE_SIZE, DEFAULT_START_PAGE } from '@/shared/constants/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
 import { RenterReportTableSkeleton } from '../skeletons/renter-skeleton/RenterReportTableSkeleton';
 import { TableRenter } from './TableRenter';
 
 export const RenterReportCard = () => {
   const { id } = useParams<{ id: string }>();
 
-  const [pageIndex, setPageIndex] = useState(DEFAULT_START_PAGE);
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const { query, limit, onLimitChange, tableOptions } = useServerTableState();
 
-  const { data, pageCount, trigger, isLoading, isError, error, isEmpty } = useRentersContracts(id);
+  const { data, isLoading, isError, error } = useGetAllContractsByRenterIdPaginatedQuery(
+    { renterId: id ?? '', ...query },
+    { skip: !id },
+  );
+  const isEmpty = !isLoading && !data?.data.length;
 
   useToastOnError(isError, 'Не вдалось завантажити таблицю історії оренди', 'RenterReportCard');
 
-  const onLimitChange = (nextLimit: number) => {
-    setPageIndex(DEFAULT_START_PAGE);
-    setLimit(nextLimit);
-
-    trigger({
-      pageIndex: DEFAULT_START_PAGE,
-      pageSize: nextLimit,
-    });
-  };
-
   const table = useReactTable({
-    data: data ?? [],
+    ...tableOptions,
+    data: data?.data ?? [],
     columns: AllRentersContractsTableColumns,
-
-    manualPagination: true,
-    pageCount,
-
-    state: {
-      pagination: {
-        pageIndex,
-        pageSize: limit,
-      },
-    },
-
-    onPaginationChange: updater => {
-      const next =
-        typeof updater === 'function' ? updater({ pageIndex, pageSize: limit }) : updater;
-
-      if (next.pageSize !== limit) {
-        const firstItemIndex = pageIndex * limit;
-        const newPageIndex = Math.floor(firstItemIndex / next.pageSize);
-
-        setPageIndex(newPageIndex);
-        setLimit(next.pageSize);
-
-        trigger({
-          pageIndex: newPageIndex,
-          pageSize: next.pageSize,
-        });
-      } else {
-        setPageIndex(next.pageIndex);
-
-        trigger({
-          pageIndex: next.pageIndex,
-          pageSize: limit,
-        });
-      }
-    },
-
+    pageCount: data?.meta?.totalPages ?? 1,
     getCoreRowModel: getCoreRowModel(),
   });
 

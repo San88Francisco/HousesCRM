@@ -5,7 +5,7 @@ import { formatCurrencyOptions } from '@/shared/constants/currency';
 
 import { Badge } from '@/shared/ui/badge';
 import { formatDate } from '@/shared/utils/format';
-import { contractDuration } from '@/shared/utils/table/contract-duration';
+import { formatTotalDays } from '@/shared/utils/house/house-stats';
 import { formatCurrency } from '@/shared/utils/table/formatters';
 import { useGetAllContractsByRenterIdQuery } from '@/store/api/renters-api';
 import { ContractStatus } from '@/types/core/status';
@@ -19,6 +19,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useParams } from 'next/navigation';
+import { getStatusLabel } from '@/shared/utils/create-update-contract-form/status-labels';
 import { RenterHeaderSkeleton } from '../skeletons/renter-skeleton/RenterHeaderSkeleton';
 
 export const RenterHeader = () => {
@@ -38,7 +39,7 @@ export const RenterHeader = () => {
   const { firstName, lastName, age, occupied, vacated, totalIncome, status } = data.oneRenterReport;
 
   const isActive = status === ContractStatus.ACTIVE;
-  const statusText = isActive ? 'Активний' : 'Неактивний';
+  const statusText = getStatusLabel(status);
   const StatusIcon = isActive ? CircleCheck : CircleOff;
 
   const items = [
@@ -50,7 +51,12 @@ export const RenterHeader = () => {
         ? `Проживає з ${formatDate(occupied)} до тепер`
         : `Проживав з ${formatDate(occupied)} по ${formatDate(vacated)}`,
     },
-    { key: 'duration', Icon: Hourglass, text: `Загалом ${contractDuration(occupied, vacated)}` },
+    // Сума періодів за договорами (без перерв між ними), як у картці «Час проживання»
+    {
+      key: 'duration',
+      Icon: Hourglass,
+      text: `Загалом ${formatTotalDays(data.stats?.rentalDays ?? 0)}`,
+    },
     {
       key: 'income',
       Icon: CircleDollarSign,

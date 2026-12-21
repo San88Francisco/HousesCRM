@@ -1,50 +1,24 @@
 import { ApiPropertyOptional } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
-import { IsEnum, IsIn, IsInt, IsOptional, IsPositive, Min } from 'class-validator'
-import { QUERY_DEFAULTS } from 'src/common/constants/query.constant'
-import { SortOrder } from 'src/common/enums/sort-order.enum'
-import { RenterDto } from 'src/renters/dto/renter.dto'
+import { IsIn, IsOptional } from 'class-validator'
+import { TableQueryDto } from 'src/common/dto/table-query.dto'
 
-export type HouseOccupancySortBy = Exclude<keyof RenterDto, 'id'>
-
-export const HOUSE_OCCUPANCY_SORT_BY_FIELDS: HouseOccupancySortBy[] = [
-  'firstName',
-  'lastName',
+export const HOUSE_OCCUPANCY_SORT_BY_FIELDS = [
+  'fullName',
   'occupied',
   'vacated',
+  'duration',
   'totalIncome',
   'status',
-]
+] as const
 
-export class HouseOccupancyQueryDto {
+export type HouseOccupancySortBy = (typeof HOUSE_OCCUPANCY_SORT_BY_FIELDS)[number]
+
+export class HouseOccupancyQueryDto extends TableQueryDto {
   @ApiPropertyOptional({
     enum: HOUSE_OCCUPANCY_SORT_BY_FIELDS,
-    example: 'occupied',
-    description: 'Field to sort by (fields from RenterDto except id)',
+    description: 'Без значення — активні зверху, далі від нових',
   })
   @IsOptional()
   @IsIn(HOUSE_OCCUPANCY_SORT_BY_FIELDS)
-  sortBy?: HouseOccupancySortBy = 'occupied'
-
-  @ApiPropertyOptional({
-    enum: SortOrder,
-    example: SortOrder.DESC,
-  })
-  @IsOptional()
-  @IsEnum(SortOrder)
-  order?: SortOrder = SortOrder.DESC
-
-  @ApiPropertyOptional({ example: QUERY_DEFAULTS.PAGE })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = QUERY_DEFAULTS.PAGE
-
-  @ApiPropertyOptional({ example: QUERY_DEFAULTS.LIMIT })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @IsPositive()
-  limit?: number = QUERY_DEFAULTS.LIMIT
+  sortBy?: HouseOccupancySortBy
 }

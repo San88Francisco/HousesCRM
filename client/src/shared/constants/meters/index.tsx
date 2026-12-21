@@ -3,6 +3,7 @@ import { cn } from '@/shared/utils/cn';
 import { formatDate } from '@/shared/utils/format';
 import { MeterReading } from '@/types/services/meters';
 import { MeterReadingDeleteButton } from '@/widgets/utilities/MeterReadingDeleteButton';
+import { rowNumberColumn } from '@/shared/utils/table/row-number-column';
 import { ColumnDef } from '@tanstack/react-table';
 
 const isBaseline = (reading: MeterReading) => !reading.isManual && reading.previousValue === null;
@@ -45,6 +46,7 @@ const costColumn: ColumnDef<MeterReading> = {
 const actionsColumn = (houseId: string, config: UtilityConfig): ColumnDef<MeterReading> => ({
   id: 'actions',
   header: 'Дії',
+  enableSorting: false,
   cell: ctx => (
     <MeterReadingDeleteButton
       readingId={ctx.row.original.id}
@@ -55,6 +57,7 @@ const actionsColumn = (houseId: string, config: UtilityConfig): ColumnDef<MeterR
 });
 
 const meteredColumns = (houseId: string, config: UtilityConfig): ColumnDef<MeterReading>[] => [
+  rowNumberColumn<MeterReading>(),
   dateColumn,
   {
     accessorKey: 'previousValue',
@@ -74,6 +77,7 @@ const meteredColumns = (houseId: string, config: UtilityConfig): ColumnDef<Meter
   },
   {
     id: 'consumption',
+    accessorKey: 'consumption',
     header: 'Спожито',
     cell: ctx => {
       const reading = ctx.row.original;
@@ -144,6 +148,7 @@ const meteredColumns = (houseId: string, config: UtilityConfig): ColumnDef<Meter
 ];
 
 const fixedFeeColumns = (houseId: string, config: UtilityConfig): ColumnDef<MeterReading>[] => [
+  rowNumberColumn<MeterReading>(),
   dateColumn,
   {
     accessorKey: 'tariffPrice',
@@ -166,6 +171,7 @@ const fixedFeeColumns = (houseId: string, config: UtilityConfig): ColumnDef<Mete
 ];
 
 const manualColumns = (houseId: string, config: UtilityConfig): ColumnDef<MeterReading>[] => [
+  rowNumberColumn<MeterReading>(),
   dateColumn,
   costColumn,
   actionsColumn(houseId, config),
