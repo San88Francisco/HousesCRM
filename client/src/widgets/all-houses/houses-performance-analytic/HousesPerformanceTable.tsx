@@ -2,7 +2,8 @@
 import { TablePagination } from '@/components/table-pagination/TablePagination';
 import { tableGrid } from '@/shared/constants/styles/houses-performance-table';
 import { ROUTES } from '@/shared/routes';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { SortableTableHead } from '@/components/table/SortableTableHead';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/table';
 import { cn } from '@/shared/utils/cn';
 import { createRowKeyDown } from '@/shared/utils/table/row-key-down-handler';
 import { HousePerformanceItem } from '@/types/core/houses-performance';
@@ -28,9 +29,7 @@ export const HousesPerformanceTable = ({ table, limit, onLimitChange }: Props) =
         <TableHeader>
           <TableRow className={cn(tableGrid)}>
             {table.getFlatHeaders().map(header => (
-              <TableHead key={header.id}>
-                {flexRender(header.column.columnDef.header, header.getContext())}
-              </TableHead>
+              <SortableTableHead key={header.id} header={header} />
             ))}
           </TableRow>
         </TableHeader>

@@ -86,11 +86,13 @@ export const rentersApi = rootApi.injectEndpoints({
       RentersIdContractsResponse,
       RenterContractsPaginatedRequest
     >({
-      query: ({ renterId, page, limit }) => ({
+      query: ({ renterId, page, limit, sortBy, order }) => ({
         url: `/renters/${renterId}/contracts`,
         params: {
           page,
           limit,
+          sortBy,
+          order,
         },
       }),
 

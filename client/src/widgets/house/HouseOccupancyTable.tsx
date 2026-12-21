@@ -3,7 +3,8 @@
 import { TablePagination } from '@/components/table-pagination/TablePagination';
 import { houseOccupancyTableGrid } from '@/shared/constants/styles/renters-occupancy-table';
 import { ROUTES } from '@/shared/routes';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { SortableTableHead } from '@/components/table/SortableTableHead';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/table';
 import { cn } from '@/shared/utils/cn';
 import { OccupancyWithVacancy } from '@/shared/utils/house/break-between-contracts';
 import { createRowKeyDown } from '@/shared/utils/table/row-key-down-handler';
@@ -31,9 +32,7 @@ export const HouseOccupancyTable = ({ table, limit, onLimitChange }: Props) => {
           <TableHeader>
             <TableRow className={cn(houseOccupancyTableGrid)}>
               {table.getFlatHeaders().map(header => (
-                <TableHead key={header.id}>
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
+                <SortableTableHead key={header.id} header={header} />
               ))}
             </TableRow>
           </TableHeader>

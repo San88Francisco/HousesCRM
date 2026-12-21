@@ -10,13 +10,19 @@ import { HouseOccupancyItem } from '@/types/model/houses-occupancy';
 import { ContractDeleteButton } from '@/widgets/modals/contract-modal/ContractDeleteButton';
 import { ContractEditButton } from '@/widgets/modals/contract-modal/ContractEditButton';
 import { ContractModalTrigger } from '@/widgets/modals/contract-modal/ContractModalTrigger';
+import { rowNumberColumn } from '@/shared/utils/table/row-number-column';
 import { ColumnDef } from '@tanstack/react-table';
 import { formatCurrencyOptions } from '../currency';
 
-export const HouseOccupancyTableColumns: ColumnDef<OccupancyWithVacancy<HouseOccupancyItem>>[] = [
+type HouseOccupancyRow = OccupancyWithVacancy<HouseOccupancyItem>;
+
+// id колонок = sortBy на сервері
+export const HouseOccupancyTableColumns: ColumnDef<HouseOccupancyRow>[] = [
+  rowNumberColumn<HouseOccupancyRow>(row => Boolean(row.isVacancy)),
   {
     id: 'action',
     header: 'Договір',
+    enableSorting: false,
     cell: ctx => {
       const isVacancy = ctx.row.original.isVacancy;
 
@@ -70,13 +76,18 @@ export const HouseOccupancyTableColumns: ColumnDef<OccupancyWithVacancy<HouseOcc
   },
   {
     id: 'duration',
+    accessorFn: row => row.occupied,
     header: 'Тривалість',
     cell: ctx => {
       const isVacancy = ctx.row.original.isVacancy;
       const { occupied, vacated } = ctx.row.original;
 
       if (isVacancy) {
-        return <span className="text-red">{contractDuration(occupied || '', vacated || '')}</span>;
+        return (
+          <span className="text-red">
+            {contractDuration(occupied || '', vacated || '', { inclusiveEnd: false })}
+          </span>
+        );
       }
 
       if (occupied) {
@@ -116,6 +127,7 @@ export const HouseOccupancyTableColumns: ColumnDef<OccupancyWithVacancy<HouseOcc
   {
     id: 'actions',
     header: 'Дії',
+    enableSorting: false,
     cell: ctx => {
       const isVacancy = ctx.row.original.isVacancy;
       const contractId = ctx.row.original.contractId;

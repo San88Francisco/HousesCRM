@@ -12,7 +12,8 @@ import {
   contractsTableEmptyTextClassName,
   contractsTablePaginationRowClassName,
 } from '@/shared/constants/styles/contracts-table';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { SortableTableHead } from '@/components/table/SortableTableHead';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/table';
 import { Contract } from '@/types/core/contract';
 import { flexRender, Table as TableType } from '@tanstack/react-table';
 
@@ -30,9 +31,11 @@ export const ContractsTable = ({ table, limit, onLimitChange }: Props) => {
           <TableHeader>
             <TableRow>
               {table.getFlatHeaders().map(header => (
-                <TableHead key={header.id} className={contractsTableHeadCellClassName}>
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
+                <SortableTableHead
+                  key={header.id}
+                  header={header}
+                  className={contractsTableHeadCellClassName}
+                />
               ))}
             </TableRow>
           </TableHeader>

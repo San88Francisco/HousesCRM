@@ -33,9 +33,9 @@ export const housesApi = rootApi.injectEndpoints({
     }),
 
     getHouseByIdOccupancy: build.query<OccupancyHousesPaginatedResponse, OccupancyHousesRequest>({
-      query: ({ id, page = 1, limit = 10 }) => ({
+      query: ({ id, page = 1, limit = 10, sortBy, order }) => ({
         url: `/houses/${id}/occupancy`,
-        params: { page, limit },
+        params: { page, limit, sortBy, order },
       }),
       providesTags: (_result, _error, { id }) => [{ type: 'Houses', id }],
     }),

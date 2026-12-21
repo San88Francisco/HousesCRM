@@ -3,7 +3,8 @@
 import { TablePagination } from '@/components/table-pagination/TablePagination';
 import { rentersTableGrid } from '@/shared/constants/styles/renters-table';
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { SortableTableHead } from '@/components/table/SortableTableHead';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/table';
 import { cn } from '@/shared/utils/cn';
 import { ContractWithRevenue } from '@/types/core/contract';
 import { Table as TableType, flexRender } from '@tanstack/react-table';
@@ -25,11 +26,7 @@ export const TableRenter = ({ table, limit, onLimitChange }: Props) => {
             {table.getHeaderGroups().map(headerGroup => (
               <TableRow key={headerGroup.id} className={cn(rentersTableGrid)}>
                 {headerGroup.headers.map(header => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
+                  <SortableTableHead key={header.id} header={header} />
                 ))}
               </TableRow>
             ))}

@@ -3,10 +3,13 @@ import { HousePerformanceItem } from '@/types/core/houses-performance';
 import { HouseNameCell } from '@/widgets/all-houses/houses-performance-analytic/HouseNameCell';
 import { HouseDeleteButton } from '@/widgets/modals/house-modal/HouseDeleteButton';
 import { HouseEditButton } from '@/widgets/modals/house-modal/HouseEditButton';
+import { rowNumberColumn } from '@/shared/utils/table/row-number-column';
 import { ColumnDef } from '@tanstack/react-table';
 import { formatCurrencyOptions } from '../currency';
 
+// id колонок = sortBy на сервері
 export const HousesPerformanceTableColumns: ColumnDef<HousePerformanceItem>[] = [
+  rowNumberColumn<HousePerformanceItem>(),
   {
     accessorKey: 'apartmentName',
     header: 'Квартира',
@@ -39,6 +42,7 @@ export const HousesPerformanceTableColumns: ColumnDef<HousePerformanceItem>[] = 
   {
     id: 'actions',
     header: 'Дії',
+    enableSorting: false,
     cell: ctx => (
       <div
         className="flex items-center justify-center gap-0.5"

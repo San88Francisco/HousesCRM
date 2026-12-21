@@ -2,6 +2,7 @@ import { ContractStatusLabel } from '@/components/contract-status-label';
 import { formatDate } from '@/shared/utils/format';
 import { contractDuration } from '@/shared/utils/table/contract-duration';
 import { formatCurrency } from '@/shared/utils/table/formatters';
+import { rowNumberColumn } from '@/shared/utils/table/row-number-column';
 import { RentersOccupancyItem } from '@/types/core/renters-occupancy';
 import { ContractModalTrigger } from '@/widgets/modals/contract-modal/ContractModalTrigger';
 import { RenterDeleteButton } from '@/widgets/modals/renter-modal/RenterDeleteButton';
@@ -9,10 +10,13 @@ import { RenterEditButton } from '@/widgets/modals/renter-modal/RenterEditButton
 import { ColumnDef } from '@tanstack/react-table';
 import { formatCurrencyOptions } from '../currency';
 
+// id колонок = sortBy на сервері
 export const RentersOccupancyTableColumns: ColumnDef<RentersOccupancyItem>[] = [
+  rowNumberColumn<RentersOccupancyItem>(),
   {
     id: 'action',
     header: 'Договір',
+    enableSorting: false,
     cell: ctx => <ContractModalTrigger id={ctx.row.original.id} />,
   },
   {
@@ -33,8 +37,8 @@ export const RentersOccupancyTableColumns: ColumnDef<RentersOccupancyItem>[] = [
   },
   {
     id: 'duration',
+    accessorFn: row => contractDuration(row.occupied, row.vacated),
     header: 'Тривалість',
-    cell: ctx => contractDuration(ctx.row.original.occupied, ctx.row.original.vacated),
   },
   {
     accessorKey: 'totalIncome',
@@ -58,6 +62,7 @@ export const RentersOccupancyTableColumns: ColumnDef<RentersOccupancyItem>[] = [
   {
     id: 'actions',
     header: 'Дії',
+    enableSorting: false,
     cell: ctx => (
       <div className="flex items-center justify-center gap-0.5">
         <RenterEditButton renter={ctx.row.original} />

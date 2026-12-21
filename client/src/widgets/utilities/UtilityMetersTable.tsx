@@ -3,7 +3,8 @@
 import { TablePagination } from '@/components/table-pagination/TablePagination';
 import { tableGridByMode } from '@/shared/constants/styles/meters-table';
 import { getUtilityMode, UtilityConfig } from '@/shared/constants/utilities';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import { SortableTableHead } from '@/components/table/SortableTableHead';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/table';
 import { cn } from '@/shared/utils/cn';
 import { MeterReading } from '@/types/services/meters';
 import { Table as TableType, flexRender } from '@tanstack/react-table';
@@ -26,9 +27,7 @@ export const UtilityMetersTable = ({ table, config, limit, onLimitChange }: Prop
           <TableHeader>
             <TableRow className={cn(grid)}>
               {table.getFlatHeaders().map(header => (
-                <TableHead key={header.id}>
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
+                <SortableTableHead key={header.id} header={header} />
               ))}
             </TableRow>
           </TableHeader>
