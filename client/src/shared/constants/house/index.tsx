@@ -2,7 +2,7 @@ import { ContractStatusLabel } from '@/components/contract-status-label';
 import { cn } from '@/shared/utils/cn';
 import { formatDate } from '@/shared/utils/format';
 import { OccupancyWithVacancy } from '@/shared/utils/house/break-between-contracts';
-import { contractDuration } from '@/shared/utils/table/contract-duration';
+import { contractDuration, vacancyDuration } from '@/shared/utils/table/contract-duration';
 import { formatCurrency } from '@/shared/utils/table/formatters';
 
 import { ContractStatus } from '@/types/core/status';
@@ -83,11 +83,7 @@ export const HouseOccupancyTableColumns: ColumnDef<HouseOccupancyRow>[] = [
       const { occupied, vacated } = ctx.row.original;
 
       if (isVacancy) {
-        return (
-          <span className="text-red">
-            {contractDuration(occupied || '', vacated || '', { inclusiveEnd: false })}
-          </span>
-        );
+        return <span className="text-red">{vacancyDuration(occupied || '', vacated || '')}</span>;
       }
 
       if (occupied) {

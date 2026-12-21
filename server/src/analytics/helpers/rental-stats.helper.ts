@@ -15,7 +15,11 @@ const toDays = (ms: number): number => Math.round(ms / DAY_MS)
 // Простій — проміжки між ними від першого заселення до сьогодні, включно з поточним простоєм.
 export const calculateRentalStats = (contracts: Contract[], now: Date = new Date()): RentalStats => {
   const intervals = contracts
-    .map((c) => ({ start: new Date(c.commencement), end: new Date(c.termination ?? now) }))
+    // Дата завершення — останній день оренди, тому період триває до наступного дня
+    .map((c) => ({
+      start: new Date(c.commencement),
+      end: c.termination ? new Date(new Date(c.termination).getTime() + DAY_MS) : now,
+    }))
     .filter(({ start, end }) => end > start && start < now)
     .map(({ start, end }) => ({ start, end: end > now ? now : end }))
     .sort((a, b) => a.start.getTime() - b.start.getTime())
